@@ -322,7 +322,12 @@ private fun RecRow(r: RecInfo, jobs: Jobs, open: () -> Unit) {
     }
 }
 
-fun locale(): java.util.Locale = if (Lang.spanish) java.util.Locale.forLanguageTag("es-419") else java.util.Locale.getDefault()
+/** Dates in the app's language: the device's own style when it speaks it, else plain English (APP-RULES 163/185). */
+fun locale(): java.util.Locale = when {
+    Lang.spanish -> java.util.Locale.forLanguageTag("es-419")
+    java.util.Locale.getDefault().language == "en" -> java.util.Locale.getDefault()
+    else -> java.util.Locale.ENGLISH
+}
 
 // ---------------------------------------------------------------- recording
 

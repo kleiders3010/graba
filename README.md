@@ -5,7 +5,7 @@ time limits, nothing uploaded. Android and Windows.
 
 - **Record** with the screen locked or other apps open; pause, go on, and mark moments while it records.
 - **Get the words**: speech becomes text on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-  (MIT). The speech model is downloaded once (57 MB, or 190 MB for the more exact one) from Hugging Face's copy of
+  (MIT). The speech model is downloaded once (60 MB, or 190 MB for the more exact one) from Hugging Face's copy of
   whisper.cpp's files and checked by its SHA-256; after that no internet is needed. Long recordings are done a few
   minutes at a time and go on later from where they stopped.
 - **Bring in sound files**: WAV, MP3, M4A, FLAC, OGG; on Android also WhatsApp voice notes (Opus), AMR and the sound

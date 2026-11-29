@@ -143,7 +143,7 @@ class AppFlowTest {
         onNodeWithTag("stop").performClick()
         // without the model, the screen says what it needs and its size before anything downloads (APP-RULE 253)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("getModel")).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("getModel").assert(hasText("57 MB", substring = true))
+        onNodeWithTag("getModel").assert(hasText(com.jurisgames.graba.ui.sizeLabel(jobs.modelInfo().bytes.toLong()), substring = true))
         onNodeWithTag("title").performClick()
         onNodeWithTag("renameField").performTextReplacement("Physics class")
         onNodeWithTag("renameOk").performClick()

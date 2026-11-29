@@ -24,13 +24,13 @@ fun tr(en: String, vararg args: Pair<String, Any?>): String {
     return s
 }
 
-/** "1.2 MB", "350 KB", "1.4 GB". */
+/** "60 MB", "350 KB", "1.4 GB": decimal, as phones' storage settings and the download site count. */
 fun sizeLabel(bytes: Long): String {
     val loc = if (Lang.spanish) Locale.forLanguageTag("es-419") else Locale.ENGLISH
     return when {
-        bytes >= 1024L * 1024 * 1024 -> String.format(loc, "%.1f GB", bytes / 1073741824.0)
-        bytes >= 1024 * 1024 -> String.format(loc, "%.0f MB", bytes / 1048576.0)
-        else -> "${(bytes + 1023) / 1024} KB"
+        bytes >= 1_000_000_000L -> String.format(loc, "%.1f GB", bytes / 1e9)
+        bytes >= 1_000_000 -> String.format(loc, "%.0f MB", bytes / 1e6)
+        else -> "${(bytes + 999) / 1000} KB"
     }
 }
 
