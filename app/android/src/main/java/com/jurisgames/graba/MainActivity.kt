@@ -56,17 +56,58 @@ class MainActivity : ComponentActivity() {
         override fun parseResult(resultCode: Int, intent: Intent?): Uri? = if (resultCode == RESULT_OK) intent?.data else null
     }
     private var onSaved: ((String?) -> Unit)? = null
-    private var saving: File? = null
+    /** What "Save as" writes, kept on disk while the picker is open: Android may close Graba meanwhile (APP-RULE 226, U-G15). */
+    private val pendingSave get() = File(filesDir, "pending_save.txt")
     private val create = registerForActivityResult(Create()) { uri ->
-        val from = saving
+        val pending = runCatching { pendingSave.readLines() }.getOrNull()
+        pendingSave.delete()
         val done = onSaved
-        saving = null
         onSaved = null
-        if (uri == null || from == null) { done?.invoke(null); return@registerForActivityResult }
-        val ok = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { out -> from.inputStream().use { it.copyTo(out) } } }.isSuccess
-        // never leave an empty file behind (APP-RULE 226)
-        if (!ok) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
-        done?.invoke(if (ok) nameOf(uri) else null)
+        if (uri == null || pending == null || pending.isEmpty()) {
+            // never leave an empty file behind (APP-RULE 226); a file picked to be replaced is left as it was (S4-3)
+            if (uri != null && sizeOf(uri) == 0L) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
+            done?.invoke(null)
+            return@registerForActivityResult
+        }
+        val kind = pending[0]
+        // written off the screen's thread: an hour of sound is over 100 MB (U-G1)
+        Thread({
+            var began = false
+            val ok = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { out -> began = true; app.jobs.produce(kind, out) } }.isSuccess
+            // S4-3: removed only when it was opened for writing (so emptied) or is empty: a failure before that leaves a replaced file as it was
+            if (!ok && (began || sizeOf(uri) == 0L)) runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
+            val place = if (ok) placeOf(uri) else null
+            val name = if (ok) nameOf(uri) else ""
+            runOnUiThread {
+                when {
+                    !ok -> { done?.invoke(null); app.jobs.say(tr("The file couldn't be written: the device may be full.")) }
+                    done != null -> done(place)
+                    // the answer came to a fresh start: still said (APP-RULE 226)
+                    else -> app.jobs.say(com.jurisgames.graba.ui.savedText(place ?: "", name))
+                }
+            }
+        }, "graba-save").start()
+    }
+
+    private fun sizeOf(uri: Uri): Long? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+    }.getOrNull()
+
+    /** Where a saved file went, in the person's words: "Downloads", "Documents", "Drive" (APP-RULE 206, U-G23). */
+    private fun placeOf(uri: Uri): String = runCatching {
+        when (uri.authority) {
+            "com.android.providers.downloads.documents" -> tr("Downloads")
+            "com.android.externalstorage.documents" -> {
+                val folder = android.provider.DocumentsContract.getDocumentId(uri).substringAfter(':').substringBeforeLast('/', "")
+                when (folder) { "" -> tr("Internal storage"); "Download" -> tr("Downloads"); else -> folder }
+            }
+            else -> packageManager.resolveContentProvider(uri.authority ?: "", 0)?.loadLabel(packageManager)?.toString() ?: ""
+        }
+    }.getOrDefault("")
+
+    private var onBackup: ((Picked?) -> Unit)? = null
+    private val pickZip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        onBackup?.invoke(uri?.let(::picked)); onBackup = null
     }
 
     /** Sound handed in by another app ("Share" from WhatsApp, "Open with"), brought in once the screen is up. */
@@ -96,6 +137,12 @@ class MainActivity : ComponentActivity() {
     }
     private var backCallback: OnBackPressedCallback? = null
 
+    // the system bars follow a switch of dark mode while the app is open
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        enableEdgeToEdge()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         take(intent)
@@ -108,12 +155,17 @@ class MainActivity : ComponentActivity() {
 
     private fun take(i: Intent?) {
         i ?: return
+        // a tapped "transcript ready" notification opens that recording
+        i.getStringExtra("open")?.let { app.jobs.openRequest = it; i.removeExtra("open") }
         val uris = when (i.action) {
             Intent.ACTION_VIEW -> listOfNotNull(i.data)
             Intent.ACTION_SEND -> listOfNotNull(androidx.core.content.IntentCompat.getParcelableExtra(i, Intent.EXTRA_STREAM, Uri::class.java))
             Intent.ACTION_SEND_MULTIPLE -> androidx.core.content.IntentCompat.getParcelableArrayListExtra(i, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             else -> emptyList()
         }
+        // 218: a lasting read permission where the sending app allows it; the import copies the sound into Graba's own
+        // folder (filesDir/graba/rec) at once, so the recording never depends on the other app afterwards
+        for (u in uris) runCatching { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         if (uris.isNotEmpty()) incoming = uris.take(20).map(::picked)
         i.action = null
     }
@@ -139,19 +191,44 @@ class MainActivity : ComponentActivity() {
         pick.launch(arrayOf("audio/*", "video/*", "application/ogg"))
     }
 
-    fun save(suggested: String, mime: String, from: File, done: (String?) -> Unit) {
-        saving = from
+    fun pickBackup(done: (Picked?) -> Unit) {
+        onBackup = done
+        pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+    }
+
+    fun save(suggested: String, mime: String, kind: String, done: (String?) -> Unit) {
+        pendingSave.writeText(kind + "\n" + suggested)
         onSaved = done
         create.launch(suggested to mime)
     }
 
-    /** Hands a file to another app: a copy under its own name goes out through the FileProvider. */
+    /** Hands a file to another app through the FileProvider; [from] is already under "out/" with its own name. */
     fun share(name: String, mime: String, from: File) {
-        val out = File(File(filesDir, "out").also { it.mkdirs() }, name)
-        if (out.canonicalPath != from.canonicalPath) runCatching { from.copyTo(out, overwrite = true) }.onFailure { return }
+        val out = if (from.canonicalPath.startsWith(File(filesDir, "out").canonicalPath)) from
+            else File(File(filesDir, "out/" + System.nanoTime()).also { it.mkdirs() }, name).also { o -> runCatching { from.copyTo(o, overwrite = true) }.onFailure { return } }
         val uri = runCatching { FileProvider.getUriForFile(this, "$packageName.files", out) }.getOrNull() ?: return
         val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         runCatching { startActivity(Intent.createChooser(send, tr("Share"))) }
+    }
+
+    /** The text itself to a chat or mail (U-G10); a very long one goes as a .txt file (an intent holds about 1 MB). */
+    fun shareText(text: String) {
+        if (text.length > 200_000) {
+            val f = File(File(filesDir, "out/" + System.nanoTime()).also { it.mkdirs() }, "text.txt").apply { writeText(text) }
+            return share(f.name, "text/plain", f)
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        runCatching { startActivity(Intent.createChooser(send, tr("Share"))) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.visible = true
+    }
+
+    override fun onStop() {
+        app.visible = false
+        super.onStop()
     }
 
     private fun nameOf(uri: Uri): String = runCatching {

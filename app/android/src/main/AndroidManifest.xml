@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Recordings and their words never leave the device. INTERNET is only for the speech model's one download
-     (huggingface.co, checked by its SHA-256) and "Send feedback" (feedback.jurisgames.com). -->
+     (Graba's own release on github.com, checked by its SHA-256) and "Send feedback" (feedback.jurisgames.com).
+     ACCESS_NETWORK_STATE only tells whether the connection is mobile data, to say so before that download. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <application
         android:name=".GrabaApplication"
@@ -48,10 +50,16 @@
                 <data android:mimeType="audio/*" />
             </intent-filter>
         </activity>
+        <!-- microphone: recording with the screen off. mediaProcessing (Android 15+) / specialUse (Android 14 only, where
+             there is no media processing type): transcribing the person's own recording on the device. -->
         <service
             android:name=".GrabaService"
             android:exported="false"
-            android:foregroundServiceType="microphone|mediaProcessing|dataSync" />
+            android:foregroundServiceType="microphone|mediaProcessing|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="On-device transcription of a recording the user made or opened, started by the user, with progress and Stop in the notification. Nothing is uploaded." />
+        </service>
         <!-- shared exports (words, subtitles, sound) go out from the app's "out" folder, emptied at each start -->
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -83,15 +83,22 @@ class FakeHost(withModel: Boolean = true) : Host {
     }
 
     override fun pickAudio(done: (List<Picked>) -> Unit) = done(picks.removeFirstOrNull() ?: emptyList())
-    override fun save(suggested: String, mime: String, from: File, done: (String?) -> Unit) { saved += suggested to from.readText(); done(suggested) }
+    /** The jobs that write exports (set by the test that makes them). */
+    var jobs: Jobs? = null
+    override fun save(suggested: String, mime: String, kind: String, done: (String?) -> Unit) {
+        val b = java.io.ByteArrayOutputStream()
+        jobs!!.produce(kind, b)
+        saved += suggested to b.toString(Charsets.UTF_8)
+        done("")
+    }
     override fun share(name: String, mime: String, from: File) { shared += name }
     override fun copyText(text: String) { copied = text }
-    override fun download(url: String, to: File, progress: (Long) -> Boolean): Boolean = false
+    override fun download(url: String, to: File, progress: (Long) -> Boolean) = com.jurisgames.graba.ui.Got.Network
 }
 
 @OptIn(ExperimentalTestApi::class)
 class AppFlowTest {
-    private fun jobs(host: FakeHost) = Jobs(host, Recordings.open(File(host.appFiles, "graba").path))
+    private fun jobs(host: FakeHost) = Jobs(host, Recordings.open(File(host.appFiles, "graba").path)).also { host.jobs = it }
 
     /** Record (the mic hears JFK), stop: the words come on this device, a line plays from its time, search finds it. */
     @Test

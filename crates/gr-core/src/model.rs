@@ -12,15 +12,15 @@ pub struct Model {
     pub sha256: &'static str,
 }
 
-/// pinned: sizes and hashes of ggml-org/whisper.cpp's quantized multilingual files on Hugging Face
-/// (huggingface.co/ggerganov/whisper.cpp, checked 2026-11-29).
+/// pinned: sizes and hashes of whisper.cpp's quantized multilingual files (huggingface.co/ggerganov/whisper.cpp), served
+/// unchanged from our own release (github.com/kleiders3010/graba, models-1) so no third-party host is needed at run time.
 pub const MODELS: &[Model] = &[
     Model { key: "base", file: "ggml-base-q5_1.bin", bytes: 59_707_625, sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898" },
     Model { key: "small", file: "ggml-small-q5_1.bin", bytes: 190_085_487, sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb" },
 ];
 
 pub fn url(m: &Model) -> String {
-    format!("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}", m.file)
+    format!("https://github.com/kleiders3010/graba/releases/download/models-1/{}", m.file)
 }
 
 pub fn by_key(key: &str) -> Option<&'static Model> {

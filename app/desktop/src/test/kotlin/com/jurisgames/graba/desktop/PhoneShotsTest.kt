@@ -115,6 +115,7 @@ class PhoneShotsTest {
 
     private fun flow(w: Int, h: Int, fit: Boolean) = runDesktopComposeUiTest(width = w, height = h) {
         val problems = mutableListOf<String>()
+        com.jurisgames.graba.ui.AppInfo.version = "1.0.0"
         val host = FakeHost()
         library(File(host.appFiles, "graba"))
         val jobs = Jobs(host, Recordings.open(File(host.appFiles, "graba").path))
@@ -145,6 +146,8 @@ class PhoneShotsTest {
         onNodeWithTag("list").performScrollToNode(hasTestTag("rec-20261124-180000-dddd"))
         onNodeWithTag("rec-20261124-180000-dddd").performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("getWords")).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(800) // the loudness picture is read off the screen's thread
+        waitForIdle()
         shot("3-get-words")
         onNodeWithTag("back").performClick()
         // search across everything

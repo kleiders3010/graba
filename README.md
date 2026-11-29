@@ -3,22 +3,24 @@
 Record a class, a meeting or a voice note, and get the words written down **on your own device**. No account, no
 time limits, nothing uploaded. Android and Windows.
 
-- **Record** with the screen locked or other apps open; pause, go on, and mark moments while it records.
-- **Get the words**: speech becomes text on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
-  (MIT). The speech model is downloaded once (60 MB, or 190 MB for the more exact one) from Hugging Face's copy of
-  whisper.cpp's files and checked by its SHA-256; after that no internet is needed. Long recordings are done a few
-  minutes at a time and go on later from where they stopped.
-- **Bring in sound files**: WAV, MP3, M4A, FLAC, OGG; on Android also WhatsApp voice notes (Opus), AMR and the sound
+- **Record** with the screen locked or other apps open; pause, go on, mark moments and stop from the notification.
+- **Transcribe**: speech becomes text on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+  (MIT). The speech model is downloaded once (60 MB, or 190 MB for the more exact one) from this repository's
+  [models-1 release](https://github.com/kleiders3010/graba/releases/tag/models-1) (whisper.cpp's files, unchanged) and
+  checked by its SHA-256; a cut download goes on from where it stopped; after that no internet is needed. Long
+  recordings are done a few minutes at a time and go on later from where they stopped, also after a restart.
+- **Open audio files**: WAV, MP3, M4A, FLAC, OGG; on Android also WhatsApp voice notes (Opus), AMR and the sound
   of videos, from the file picker or "Share" in another app.
-- **Read, search and correct**: tap a line to hear it, the words follow the sound, search every recording at once
-  (accents and capitals don't matter), correct a line by hand.
-- **Take it out**: share or save the words (.txt with times), subtitles (.srt) or the sound (.wav).
+- **Read, search and correct**: tap a line to hear it, the text follows the sound (0.75× to 2×, also on Windows),
+  jump to marks, search every recording at once (accents and capitals don't matter), correct a line by hand.
+- **Take it out**: share the text into a chat, save it (.txt with times) or as subtitles (.srt), send the sound as
+  .m4a (Android) or save it as .wav; save every recording in one .zip and bring them back on another device.
 - English and Spanish; light and dark.
 
 ## Privacy
 
 Recordings and their words stay on the device, in the app's own folder; they are not in backups or phone-to-phone
-transfers. The app contacts the internet only to download the speech model (huggingface.co) and, if you send it,
+transfers. The app contacts the internet only to download the speech model (github.com, this repository) and, if you send it,
 feedback (feedback.jurisgames.com). Full text: https://apps.jurisgames.com/privacy/#graba
 
 ## Problems or ideas
