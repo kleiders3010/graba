@@ -147,7 +147,7 @@ class Jobs(val host: Host, val recs: Recordings, private val scope: CoroutineSco
         takeBlocks = false
         mic?.stop()
         mic = null
-        runCatching { writer?.close() }
+        runCatching { writer?.finish() }
         writer = null
         runCatching { if (marks.isNotEmpty()) recs.setMarks(id, marks.map { it.toULong() }) }
         recId = null
@@ -156,6 +156,35 @@ class Jobs(val host: Host, val recs: Recordings, private val scope: CoroutineSco
         host.keepRunning("mic", null)
         changed()
         return id
+    }
+
+    // ---------- bringing in sound files ----------
+    /** The file being brought in, and how far (0..1). */
+    var importing by mutableStateOf<String?>(null)
+        private set
+    var importShare by mutableStateOf(0f)
+        private set
+
+    /**
+     * Brings in sound files one by one; [done] gets the new id when there was exactly one that worked, and the names
+     * of files that couldn't be used (APP-RULE 207: named, never dropped silently). Words start when the model is here.
+     */
+    fun importFiles(list: List<Picked>, done: (String?, List<String>) -> Unit) {
+        if (list.isEmpty() || importing != null) return
+        scope.launch {
+            val ok = mutableListOf<String>()
+            val bad = mutableListOf<String>()
+            for (p in list) {
+                importing = p.name
+                importShare = 0f
+                val id = withContext(Dispatchers.IO) { importOne(host, this@Jobs, p) { s -> scope.launch { importShare = s }; true } }
+                if (id != null) ok += id else bad += p.name
+                changed()
+            }
+            importing = null
+            if (haveModel()) ok.forEach { transcribe(it) }
+            done(ok.singleOrNull(), bad)
+        }
     }
 
     // ---------- the speech model ----------
@@ -232,7 +261,7 @@ class Jobs(val host: Host, val recs: Recordings, private val scope: CoroutineSco
                 share = 0f
                 leftMs = null
                 val r = withContext(Dispatchers.Default) { runCatching { work(id) } }
-                r.exceptionOrNull()?.let { e -> if (e !is GrException.Stopped) textProblem = id to userError(e) }
+                r.exceptionOrNull()?.let { e -> if (e !is GrException.Stopped) { System.err.println("graba: words stopped: " + e); textProblem = id to userError(e) } }
                 queue = queue - id
                 changed()
             }

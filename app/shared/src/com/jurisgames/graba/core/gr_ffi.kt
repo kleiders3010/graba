@@ -707,7 +707,7 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_gr_ffi_checksum_method_recorder_append(
     ): Int
-    external fun uniffi_gr_ffi_checksum_method_recorder_close(
+    external fun uniffi_gr_ffi_checksum_method_recorder_finish(
     ): Int
     external fun uniffi_gr_ffi_checksum_method_recorder_flush(
     ): Int
@@ -804,7 +804,7 @@ internal object UniffiLib {
     ): Long
     external fun uniffi_gr_ffi_fn_method_recorder_append(`ptr`: Long,`samples`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
-    external fun uniffi_gr_ffi_fn_method_recorder_close(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_gr_ffi_fn_method_recorder_finish(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     external fun uniffi_gr_ffi_fn_method_recorder_flush(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1014,7 +1014,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_gr_ffi_checksum_method_recorder_append() and 0xFFFF) != 52419) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_gr_ffi_checksum_method_recorder_close() and 0xFFFF) != 34098) {
+    if ((lib.uniffi_gr_ffi_checksum_method_recorder_finish() and 0xFFFF) != 26595) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_gr_ffi_checksum_method_recorder_flush() and 0xFFFF) != 41757) {
@@ -1931,7 +1931,7 @@ public interface RecorderInterface {
     
     fun `append`(`samples`: List<kotlin.Short>): kotlin.ULong
     
-    fun `close`(): kotlin.ULong
+    fun `finish`(): kotlin.ULong
     
     fun `flush`()
     
@@ -2058,11 +2058,11 @@ open class Recorder: Disposable, AutoCloseable, RecorderInterface
     
 
     
-    @Throws(GrException::class)override fun `close`(): kotlin.ULong {
+    @Throws(GrException::class)override fun `finish`(): kotlin.ULong {
             return FfiConverterULong.lift(
     callWithHandle {
     uniffiRustCallWithError(GrException) { _status ->
-    UniffiLib.uniffi_gr_ffi_fn_method_recorder_close(
+    UniffiLib.uniffi_gr_ffi_fn_method_recorder_finish(
         it,
         _status)
 }

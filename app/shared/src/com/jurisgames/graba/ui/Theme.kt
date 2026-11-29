@@ -24,10 +24,10 @@ fun setDarkMode(dataDir: File, m: DarkMode) {
     runCatching { File(dataDir, "dark_mode").writeText(m.key) }
 }
 
-// The family's blue (Tasks, Sobres, Ciclo), paper-white surfaces; contrast checked at 4.5:1 for text on each.
+// Graba's coral (its own colour in the family), paper-white surfaces; white on the coral is 5.6:1, text on each 4.5:1+.
 private val light = lightColorScheme(
-    primary = Color(0xFF2F5FC4), onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE4FA), onPrimaryContainer = Color(0xFF0B2A66),
+    primary = Color(0xFFB3382A), onPrimary = Color.White,
+    primaryContainer = Color(0xFFFFDAD4), onPrimaryContainer = Color(0xFF410001),
     secondaryContainer = Color(0xFFE6E9F2), onSecondaryContainer = Color(0xFF1B2333),
     background = Color(0xFFF6F7FA), onBackground = Color(0xFF15181F),
     surface = Color(0xFFF6F7FA), onSurface = Color(0xFF15181F),
@@ -37,8 +37,8 @@ private val light = lightColorScheme(
 )
 
 private val dark = darkColorScheme(
-    primary = Color(0xFFAFC4FF), onPrimary = Color(0xFF0B2A66),
-    primaryContainer = Color(0xFF26437F), onPrimaryContainer = Color(0xFFDCE4FA),
+    primary = Color(0xFFFFB4A8), onPrimary = Color(0xFF690100),
+    primaryContainer = Color(0xFF8F2A1E), onPrimaryContainer = Color(0xFFFFDAD4),
     secondaryContainer = Color(0xFF2B3142), onSecondaryContainer = Color(0xFFDDE2EE),
     background = Color(0xFF111318), onBackground = Color(0xFFE3E5EB),
     surface = Color(0xFF111318), onSurface = Color(0xFFE3E5EB),

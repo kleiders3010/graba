@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nothing leaves the device in a backup or a phone-to-phone transfer: the signature is promised to stay on this
-     device, and the recent list holds file names. (Android 12 and later; allowBackup="false" covers older ones.) -->
+<!-- Nothing leaves the device in a backup or a phone-to-phone transfer: recordings and their words are promised to
+     stay on this device. (Android 12 and later; allowBackup="false" covers older ones.) -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

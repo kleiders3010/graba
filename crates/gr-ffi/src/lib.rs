@@ -298,7 +298,7 @@ impl Recorder {
         Ok(())
     }
 
-    pub fn close(&self) -> R<u64> {
+    pub fn finish(&self) -> R<u64> {
         let mut g = self.w.lock().unwrap();
         let ms = match g.as_mut() {
             Some(w) => {

@@ -129,19 +129,27 @@ fun langName(code: String) = tr(LANG_NAMES.firstOrNull { it.first == code }?.sec
 fun durationText(ms: Long): String = com.jurisgames.graba.core.clock(ms.coerceAtLeast(0).toULong())
 
 fun aboutLeft(ms: Long): String {
-    val min = (ms + 59_999) / 60_000
-    return if (min <= 1) tr("about a minute left") else tr("about {n} minutes left", "n" to min)
+    val min = ((ms + 59_999) / 60_000).coerceAtLeast(1).toInt()
+    return plural(min, "about a minute left", "about {n} minutes left")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GrabaApp(host: Host, jobs: Jobs, back: BackHook, onDark: (DarkMode) -> Unit) {
+fun GrabaApp(host: Host, jobs: Jobs, back: BackHook, onDark: (DarkMode) -> Unit, incoming: List<Picked> = emptyList(), onIncomingTaken: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val toasts = remember { Toasts(scope, snack) }
     var screenKey by rememberSaveable { mutableStateOf(if (jobs.recId != null) "rec" else "home") }
     val screen = screenOf(screenKey)
     fun go(s: Screen) { screenKey = s.key() }
+    // sound another app handed in (WhatsApp "Share", "Open with"): brought in like the button does (APP-RULE 222)
+    LaunchedEffect(incoming) {
+        if (incoming.isEmpty()) return@LaunchedEffect
+        val list = incoming
+        onIncomingTaken()
+        go(Home)
+        jobs.importFiles(list) { id, bad -> afterImport(id, bad, toasts, ::go) }
+    }
     var feedback by remember { mutableStateOf(false) }
 
     // Android Back steps back inside the app before closing it (APP-RULE 170)
@@ -188,8 +196,6 @@ private fun HomeScreen(host: Host, jobs: Jobs, toasts: Toasts, go: (Screen) -> U
     val scope = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<RecInfo>?>(null) }
     var micWhy by remember { mutableStateOf<MicTrouble?>(null) }
-    var importing by remember { mutableStateOf<String?>(null) }
-    var importShare by remember { mutableStateOf(0f) }
     LaunchedEffect(jobs.version) { list = withContext(Dispatchers.IO) { runCatching { jobs.recs.list() }.getOrDefault(emptyList()) } }
     var more by remember { mutableStateOf(false) }
 
@@ -226,10 +232,10 @@ private fun HomeScreen(host: Host, jobs: Jobs, toasts: Toasts, go: (Screen) -> U
                 }
             }
         }
-        importing?.let { name ->
-            Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+        jobs.importing?.let { name ->
+            Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("importing")) {
                 Text(tr("Bringing in {name}…", "name" to name), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                LinearProgressIndicator(progress = { importShare }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                LinearProgressIndicator(progress = { jobs.importShare }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }
         // the two tasks the store names, one labelled tap each from the first screen (APP-RULE 221)
@@ -242,22 +248,8 @@ private fun HomeScreen(host: Host, jobs: Jobs, toasts: Toasts, go: (Screen) -> U
                 Text(tr("Record"), maxLines = 1)
             }
             OutlinedButton(onClick = {
-                host.pickAudio { picked ->
-                    if (picked.isEmpty()) return@pickAudio
-                    scope.launch {
-                        for (p in picked) {
-                            importing = p.name
-                            importShare = 0f
-                            val r = withContext(Dispatchers.IO) { importOne(host, jobs, p) { s -> scope.launch { importShare = s }; true } }
-                            importing = null
-                            jobs.changed()
-                            // files that can't be used are named, never dropped silently (APP-RULE 207)
-                            if (r == null) toasts.say(tr("{name} has no sound Graba can read.", "name" to p.name))
-                            else if (picked.size == 1) { go(Detail(r)); if (jobs.haveModel()) jobs.transcribe(r) }
-                        }
-                    }
-                }
-            }, enabled = importing == null, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("import")) {
+                host.pickAudio { picked -> jobs.importFiles(picked) { id, bad -> afterImport(id, bad, toasts, go) } }
+            }, enabled = jobs.importing == null, modifier = Modifier.weight(1f).heightIn(min = 56.dp).testTag("import")) {
                 Text(tr("Bring in a sound file"), maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
@@ -273,6 +265,13 @@ private fun HomeScreen(host: Host, jobs: Jobs, toasts: Toasts, go: (Screen) -> U
                 })
             }, modifier = Modifier.testTag("micTrouble"))
     }
+}
+
+/** After bringing files in: one opens; files that couldn't be used are named (APP-RULE 207). */
+private fun afterImport(id: String?, bad: List<String>, toasts: Toasts, go: (Screen) -> Unit) {
+    if (id != null) go(Detail(id))
+    if (bad.size == 1) toasts.say(tr("{name} has no sound Graba can read.", "name" to bad[0]))
+    else if (bad.isNotEmpty()) toasts.say(tr("These have no sound Graba can read: {names}", "names" to bad.joinToString(", ")))
 }
 
 /** Copies a picked file in and turns it into a recording; returns its id, or null when it has no readable sound. */
@@ -344,7 +343,8 @@ private fun RecordingScreen(jobs: Jobs, toasts: Toasts, onDone: (String?) -> Uni
                 Surface(Modifier.fillMaxWidth(kotlin.math.sqrt(lv).coerceIn(0.02f, 1f)).height(12.dp), color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {}
             }
             Spacer(Modifier.height(16.dp))
-            if (jobs.marks.isNotEmpty()) Text(plural(jobs.marks.size, "1 mark", "{n} marks"), modifier = Modifier.testTag("markCount"))
+            if (jobs.marks.isNotEmpty()) Text(plural(jobs.marks.size, "1 mark", "{n} marks") + " · " + tr("last at {time}", "time" to durationText(jobs.marks.last())),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("markCount"))
             Text(tr("You can lock the screen or use other apps: Graba keeps recording."), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
@@ -354,7 +354,8 @@ private fun RecordingScreen(jobs: Jobs, toasts: Toasts, onDone: (String?) -> Uni
                 Spacer(Modifier.size(6.dp))
                 Text(if (jobs.paused) tr("Go on") else tr("Pause"))
             }
-            OutlinedButton(onClick = { jobs.mark(); toasts.say(tr("Marked at {time}", "time" to durationText(jobs.recMs))) }, modifier = Modifier.heightIn(min = 56.dp).testTag("mark")) {
+            // no toast: it would cover Stop for 5 s; the count above says it, and is read out
+            OutlinedButton(onClick = { jobs.mark() }, modifier = Modifier.heightIn(min = 56.dp).testTag("mark")) {
                 Icon(Ic.Flag, null)
                 Spacer(Modifier.size(6.dp))
                 Text(tr("Mark"))
@@ -432,7 +433,7 @@ private fun DetailScreen(host: Host, jobs: Jobs, toasts: Toasts, id: String, at:
                 }
             }
             val shown = if (kind == "wav") "$name.wav" else file.name
-            if (save) host.save(shown, mime, file) { where -> if (where != null) toasts.say(tr("Saved in {where}", "where" to where)) }
+            if (save) host.save(shown, mime, file) { where -> if (where != null) toasts.say(tr("Saved: {name}", "name" to where)) }
             else { host.share(shown, mime, file); host.shareNote?.let { toasts.say(it) } }
         }
     }

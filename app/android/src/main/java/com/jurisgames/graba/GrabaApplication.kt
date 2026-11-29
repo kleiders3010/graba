@@ -85,10 +85,10 @@ class GrabaApplication : Application(), Host {
             GrabaService.update(this, "mic", null)
             return null to MicTrouble.Busy
         }
-        @Volatile var on = true
+        val on = java.util.concurrent.atomic.AtomicBoolean(true)
         val t = Thread({
             val buf = ShortArray(rate / 10) // 100 ms blocks
-            while (on) {
+            while (on.get()) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n > 0) onBlock(buf, n) else if (n < 0) break
             }
@@ -98,7 +98,7 @@ class GrabaApplication : Application(), Host {
         t.start()
         return object : Mic {
             override val rate = rate
-            override fun stop() { on = false; t.join(1000) }
+            override fun stop() { on.set(false); t.join(1000) }
         } to null
     }
 
@@ -199,7 +199,7 @@ class GrabaApplication : Application(), Host {
             } finally {
                 runCatching { codec.stop() }
                 codec.release()
-                runCatching { w?.close() }
+                runCatching { w?.finish() }
             }
             return w != null && out.length() > 44
         } catch (e: Exception) {
