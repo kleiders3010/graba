@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/gr-core", "crates/gr-ffi"]
+exclude = ["spike"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "Apache-2.0"
+
+# Same disk guard as the other apps (APP-RULE 155): line tables only, no incremental cache.
+[profile.dev]
+debug = "line-tables-only"
+incremental = false
+
+[profile.test]
+debug = "line-tables-only"
+incremental = false
+
+# whisper.cpp is C++ built by cmake: its speed comes from its own -O3; our Rust part stays small.
+[profile.dev.package.whisper-rs-sys]
+opt-level = 3
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true
+
+# scripts/patch-whisper-sys.sh makes this copy: one build.rs line fixed for cross-building Android from Windows
+[patch.crates-io]
+whisper-rs-sys = { path = "vendor/whisper-rs-sys" }

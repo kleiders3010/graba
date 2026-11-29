@@ -1,0 +1,9 @@
+app/*/build/
+app/.gradle/
+app/.kotlin/
+app/android/src/main/jniLibs/
+app/build/
+app/local.properties
+dist/
+target/
+vendor/

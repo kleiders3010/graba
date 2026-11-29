@@ -1,0 +1,23 @@
+[package]
+name = "gr-ffi"
+description = "Kotlin bridge (UniFFI) for Graba"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "gr_ffi"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+gr-core = { path = "../gr-core" }
+uniffi = "=0.32.2"
+thiserror = "=2.0.21"
