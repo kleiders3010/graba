@@ -21,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -119,15 +118,15 @@ class MainActivity : ComponentActivity() {
         app.screen = this
         // an intent with side effects is handled once (APP-RULE 81), not again after rotation
         if (savedInstanceState == null) take(intent)
-        // enabled only while the app has a step back of its own (APP-RULE 170); else Back closes it as usual
-        val cb = object : OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() { back.handler?.invoke() }
+        // a step back of the app's own first (APP-RULE 170); else the app goes to the background, never finished, so a
+        // recording or transcription in progress stays (APP-RULES 284, Cambia U-C3 sweep)
+        val cb = object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() { back.handler?.invoke() ?: moveTaskToBack(true) }
         }
         backCallback = cb
         onBackPressedDispatcher.addCallback(this, cb)
         setContent {
             var dark by androidx.compose.runtime.remember { mutableStateOf(darkMode(filesDir)) }
-            LaunchedEffect(Unit) { snapshotFlow { back.handler != null }.collect { backCallback?.isEnabled = it } }
             AppTheme(dark) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                     GrabaApp(app, app.jobs, back, onDark = { dark = it }, incoming = incoming, onIncomingTaken = { incoming = emptyList() })
