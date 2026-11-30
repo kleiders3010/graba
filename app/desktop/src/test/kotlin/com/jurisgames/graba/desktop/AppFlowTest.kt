@@ -191,6 +191,24 @@ class AppFlowTest {
         assertTrue(list[0].durationMs.toLong() in 10_900L..11_100L, "${list[0].durationMs}") // pinned: the sample is 11 s
     }
 
+    /** APP-RULES 286: bringing files in stops before the next file; the notice says how many came in and brings in the rest. */
+    @Test
+    fun stopping_an_import_offers_the_rest() = runComposeUiTest {
+        val host = FakeHost(withModel = false)
+        val jobs = jobs(host)
+        setContent { AppTheme(DarkMode.Light) { GrabaApp(host, jobs, BackHook(), {}) } }
+        val jfk = File(System.getProperty("gr.jfk"))
+        runOnIdle {
+            jobs.importFiles(listOf(picked(jfk), picked(jfk))) { _, _ -> }
+            jobs.stopImporting() // before the first file starts
+        }
+        // the screen shows the notice (it moves into the toast line)
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Stopped: 0 of 2 brought in.")).fetchSemanticsNodes().isNotEmpty() } // pinned: the rule's words
+        assertTrue(jobs.recs.list().isEmpty())
+        onNode(hasText("Bring in the rest")).performClick()
+        waitUntil(timeoutMillis = 30_000) { jobs.importing == null && jobs.recs.list().size == 2 }
+    }
+
     /** A 48 kHz microphone (many PC sound cards) still gives a recording of the right length. */
     @Test
     fun a_48k_microphone() = runComposeUiTest {

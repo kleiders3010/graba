@@ -311,8 +311,12 @@ private fun HomeScreen(host: Host, jobs: Jobs, toasts: Toasts, keys: Keys, go: (
         }
         jobs.importing?.let { name ->
             Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp).testTag("importing")) {
-                Text(tr("Adding {name}…", "name" to name), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (jobs.importOf > 1) tr("Adding {name} ({n} of {m})…", "name" to name, "n" to jobs.importAt, "m" to jobs.importOf) else tr("Adding {name}…", "name" to name),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
+                    // APP-RULES 286: a long import can be stopped; what didn't come in is offered again
+                    TextButton(onClick = { jobs.stopImporting() }, modifier = Modifier.heightIn(min = 48.dp).testTag("stopImport")) { Text(tr("Stop")) }
+                }
                 LinearProgressIndicator(progress = { jobs.importShare }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
             }
         }

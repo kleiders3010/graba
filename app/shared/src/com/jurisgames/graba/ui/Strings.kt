@@ -237,4 +237,8 @@ val ES: Map<String, String> = mapOf(
     "Something isn't working" to "Algo no funciona",
     "An idea" to "Una idea",
     "Something else" to "Otra cosa",
+    "Stopped: {n} of {m} brought in." to "Detenido: se trajeron {n} de {m}.",
+    "Bring in the rest" to "Traer el resto",
+    "Adding {name} ({n} of {m})…" to "Agregando {name} ({n} de {m})…",
+    "Stop" to "Detener",
 )

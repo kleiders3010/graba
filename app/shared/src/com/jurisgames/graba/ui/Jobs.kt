@@ -267,6 +267,15 @@ class Jobs(val host: Host, val recs: Recordings, private val scope: CoroutineSco
     var importShare by mutableStateOf(0f)
         private set
     private val importsWaiting = ArrayDeque<Pair<List<Picked>, (String?, List<String>) -> Unit>>()
+    /** Which file of how many is coming in now (APP-RULES 286: "2 of 6"). */
+    var importAt by mutableStateOf(0)
+        private set
+    var importOf by mutableStateOf(0)
+        private set
+    @Volatile private var stopImports = false
+
+    /** Stop bringing files in: the one coming in now is let go, it and the rest are offered again (APP-RULES 286). */
+    fun stopImporting() { if (importing != null) stopImports = true }
 
     /**
      * Brings in sound files one by one; [done] gets the new id when there was exactly one that worked, and the names
@@ -277,17 +286,30 @@ class Jobs(val host: Host, val recs: Recordings, private val scope: CoroutineSco
         if (list.isEmpty()) return
         if (importing != null) { importsWaiting.addLast(list to done); return }
         importing = list.first().name
+        stopImports = false
         scope.launch {
             val ok = mutableListOf<String>()
             val bad = mutableListOf<String>()
-            for (p in list) {
+            val rest = mutableListOf<Picked>()
+            for ((i, p) in list.withIndex()) {
+                // checked before each file, and inside one through its progress (APP-RULES 286)
+                if (stopImports) { rest += list.drop(i); break }
                 importing = p.name
+                importAt = i + 1
+                importOf = list.size
                 importShare = 0f
-                val id = withContext(Dispatchers.IO) { importOne(host, this@Jobs, p) { s -> scope.launch { importShare = s }; true } }
-                if (id != null) ok += id else bad += p.name
+                val id = withContext(Dispatchers.IO) { importOne(host, this@Jobs, p) { s -> scope.launch { importShare = s }; !stopImports } }
+                if (id != null) ok += id else if (stopImports) { rest += list.drop(i); break } else bad += p.name
                 changed()
             }
             importing = null
+            if (rest.isNotEmpty()) {
+                // what waited behind the stopped batch is offered with it, not brought in behind the person's back
+                while (importsWaiting.isNotEmpty()) rest += importsWaiting.removeFirst().first
+                stopImports = false
+                val all = rest.toList()
+                say(tr("Stopped: {n} of {m} brought in.", "n" to ok.size, "m" to ok.size + bad.size + all.size), tr("Bring in the rest")) { importFiles(all, done) }
+            }
             if (haveModel() || !modelsChecked) ok.forEach { transcribe(it) }
             done(ok.singleOrNull(), bad)
             importsWaiting.removeFirstOrNull()?.let { (l, d) -> importFiles(l, d) }
