@@ -955,16 +955,7 @@ private fun SettingsView(host: Host, jobs: Jobs, toasts: Toasts, keys: Keys, onB
                         }
                     }, modifier = Modifier.heightIn(min = 48.dp).testTag("saveAll")) { Text(tr("Save all recordings")) }
                     OutlinedButton(onClick = {
-                        host.pickBackup { p ->
-                            if (p != null) jobs.restoreBackup(p) { added, bad ->
-                                toasts.say(when {
-                                    bad < 0 -> tr("{name} isn't a Graba backup.", "name" to p.name)
-                                    added == 0 && bad == 0 -> tr("All the recordings in it are already here.")
-                                    bad > 0 -> plural(added, "1 recording brought back; some couldn't be read.", "{n} recordings brought back; some couldn't be read.")
-                                    else -> plural(added, "1 recording brought back.", "{n} recordings brought back.")
-                                })
-                            }
-                        }
+                        host.pickBackup { p -> if (p != null) jobs.restoreBackup(p) { added, bad -> toasts.say(backupBroughtBack(p.name, added, bad)) } }
                     }, enabled = jobs.importing == null, modifier = Modifier.heightIn(min = 48.dp).testTag("restore")) { Text(tr("Bring back saved recordings")) }
                 }
             }
@@ -983,4 +974,12 @@ private fun SettingsView(host: Host, jobs: Jobs, toasts: Toasts, keys: Keys, onB
         }
     }
     if (pickLang) LangDialog(lang, onClose = { pickLang = false }) { code -> lang = code; jobs.settings.lang = code; pickLang = false }
+}
+
+/** What a backup restore brought back, in words (the button's answer, and APP-RULES 285's late answer). */
+fun backupBroughtBack(name: String, added: Int, bad: Int): String = when {
+    bad < 0 -> tr("{name} isn't a Graba backup.", "name" to name)
+    added == 0 && bad == 0 -> tr("All the recordings in it are already here.")
+    bad > 0 -> plural(added, "1 recording brought back; some couldn't be read.", "{n} recordings brought back; some couldn't be read.")
+    else -> plural(added, "1 recording brought back.", "{n} recordings brought back.")
 }

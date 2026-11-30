@@ -45,7 +45,10 @@ class MainActivity : ComponentActivity() {
 
     private var onAudio: ((List<Picked>) -> Unit)? = null
     private val pick = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        onAudio?.invoke(uris.map(::picked)); onAudio = null
+        val done = onAudio
+        onAudio = null
+        // APP-RULES 285: nobody waiting = Android recreated Graba while the picker was open: brought in like shared sound
+        if (done != null) done(uris.map(::picked)) else if (uris.isNotEmpty()) incoming = uris.take(20).map(::picked)
     }
 
     /** "Save as" for any type: the name and the type go in together. */
@@ -106,7 +109,11 @@ class MainActivity : ComponentActivity() {
 
     private var onBackup: ((Picked?) -> Unit)? = null
     private val pickZip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        onBackup?.invoke(uri?.let(::picked)); onBackup = null
+        val done = onBackup
+        onBackup = null
+        val p = uri?.let(::picked)
+        // APP-RULES 285: the answer came to a fresh start: the restore still runs and says what it brought back
+        if (done != null) done(p) else if (p != null) app.jobs.restoreBackup(p) { added, bad -> app.jobs.say(com.jurisgames.graba.ui.backupBroughtBack(p.name, added, bad)) }
     }
 
     /** Sound handed in by another app ("Share" from WhatsApp, "Open with"), brought in once the screen is up. */
