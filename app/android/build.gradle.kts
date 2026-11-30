@@ -12,8 +12,8 @@ android {
         applicationId = "com.jurisgames.graba"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // gr_ffi (with whisper.cpp inside) is built for these only (scripts/build-android-libs.sh).
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }

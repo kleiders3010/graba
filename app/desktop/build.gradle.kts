@@ -23,7 +23,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "Graba"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             vendor = "Juris Games"
             description = "Record and get the words, on your own device"
             modules("jdk.unsupported")

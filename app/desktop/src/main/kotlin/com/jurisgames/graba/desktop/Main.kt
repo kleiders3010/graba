@@ -36,7 +36,7 @@ import javax.sound.sampled.SourceDataLine
 import javax.sound.sampled.TargetDataLine
 
 /** This build's version code: the same number as the Android build's versionCode. */
-const val VERSION_CODE = 1uL
+const val VERSION_CODE = 2uL
 
 val AUDIO_EXT = listOf(".wav", ".mp3", ".m4a", ".aac", ".mp4", ".flac", ".ogg", ".oga")
 
